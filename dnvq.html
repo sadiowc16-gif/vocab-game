@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dino Vocab Run: Mobile Friendly</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+
+        body {
+            background-color: #eef2f3;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 10px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            color: #333;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation; /* Prevents double-tap zoom on mobile */
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 800px;
+            background-color: #fff;
+            border: 4px solid #2c3e50;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.15);
+            position: relative;
+        }
+
+        /* Responsive Header */
+        .game-header {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #2c3e50;
+            padding: 12px;
+            display: flex;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 9px;
+            color: #ecf0f1;
+        }
+
+        .score-box {
+            color: #f1c40f;
+            text-align: right;
+        }
+
+        /* Canvas adjusts responsively */
+        #gameCanvas {
+            background-color: #70a1ff;
+            display: block;
+            width: 100%;
+            height: auto;
+            cursor: pointer;
+        }
+
+        /* Quiz Layout */
+        .quiz-container {
+            padding: 20px;
+            background: #fff;
+            border-top: 4px solid #2c3e50;
+        }
+
+        .question-meta {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+
+        .sentence {
+            font-size: 18px;
+            font-weight: 600;
+            line-height: 1.5;
+            margin-bottom: 20px;
+            color: #2c3e50;
+            min-height: 50px;
+        }
+
+        /* Mobile-First Stacked Buttons */
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr; /* Stacked vertically for thumbs */
+            gap: 12px;
+        }
+
+        .btn-option {
+            background-color: #f8f9fa;
+            border: 3px solid #bdc3c7;
+            border-radius: 8px;
+            color: #2c3e50;
+            padding: 14px 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.1s;
+            text-align: center;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Desktop Layout Override */
+        @media (min-width: 600px) {
+            .game-header { font-size: 11px; padding: 18px; }
+            .options-grid { grid-template-columns: 1fr 1fr 1fr; } /* Side-by-side on computers */
+            .question-meta { font-size: 11px; }
+            .sentence { font-size: 21px; }
+            body { padding: 20px; }
+        }
+
+        .btn-option:active {
+            background-color: #e2e6ea;
+        }
+
+        .btn-option.correct {
+            background-color: #2ecc71 !important;
+            border-color: #27ae60 !important;
+            color: white !important;
+        }
+
+        .btn-option.wrong {
+            background-color: #e74c3c !important;
+            border-color: #c0392b !important;
+            color: white !important;
+        }
+
+        /* End Screen Overlay */
+        .screen {
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(44, 62, 80, 0.96);
+            z-index: 20;
+            text-align: center;
+            color: #fff;
+            padding: 20px;
+        }
+
+        .screen h1 {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 24px;
+            margin-bottom: 15px;
+            color: #e74c3c;
+        }
+
+        .screen p {
+            font-size: 16px;
+            margin-bottom: 25px;
+            color: #ecf0f1;
+        }
+
+        .btn-restart {
+            font-family: 'Press Start 2P', monospace;
+            background-color: #e67e22;
+            border: none;
+            color: white;
+            padding: 15px 30px;
+            font-size: 12px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .controls-hint {
+            text-align: center;
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <div class="game-header">
+            <div>DINO RUN</div>
+            <div class="score-box">HI: <span id="hiScore">00000</span><br>SCORE: <span id="currentScore">00000</span></div>
+        </div>
+
+        <!-- Touch Target Game Window -->
+        <canvas id="gameCanvas" width="800" height="180"></canvas>
+        <div class="controls-hint">📱 Tap the blue screen to JUMP over obstacles!</div>
+
+        <div id="quizPanel" class="quiz-container">
+            <div class="question-meta">QUESTION <span id="currentNum">1</span>/12</div>
+            <div class="sentence" id="sentenceText">Loading vocab quest...</div>
+            <div class="options-grid" id="optionsBox"></div>
+        </div>
+
+        <div id="endScreen" class="screen">
+            <h1>GAME OVER</h1>
+            <p id="screenDesc">Dino hit a hazard zone!</p>
+            <button class="btn-restart" onclick="resetGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <script>
+        const vocabData = [
+            { word: "exhausting", sentence: "The runner felt completely ________ after finishing the long race across the hot desert.", distractors: ["massive", "sanctuary"] },
+            { word: "forearm", sentence: "The tennis player wore a tight band around his upper ________ to protect his muscles.", distractors: ["wrist", "moat"] },
+            { word: "glare", sentence: "The angry teacher gave the noisy classroom a scary ________, and everyone instantly became quiet.", distractors: ["illness", "posture"] },
+            { word: "illness", sentence: "Missing a week of school because of a serious ________ can make it hard to catch up.", distractors: ["symptoms", "invaders"] },
+            { word: "posture", sentence: "Sitting straight up instead of bending over gives you much better ________.", distractors: ["slouching", "forearm"] },
+            { word: "slouching", sentence: "Stop ________ in your chair! Pull your shoulders back and sit up tall.", distractors: ["glare", "exhausting"] },
+            { word: "symptoms", sentence: "A high fever, sneezing, and a cough are classic ________ of the common flu.", distractors: ["illness", "invaders"] },
+            { word: "wrist", sentence: "He looked down at the luxury watch strapped tightly around his left ________.", distractors: ["forearm", "moat"] },
+            { word: "moat", sentence: "The old medieval castle was surrounded by a deep, water-filled ________ to stop enemies.", distractors: ["sanctuary", "massive"] },
+            { word: "massive", sentence: "The cruise ship docked at the port was so ________ it looked like a floating hotel.", distractors: ["exhausting", "slouching"] },
+            { word: "invaders", sentence: "The peaceful village built a stone wall to protect their homes from foreign ________.", distractors: ["symptoms", "sanctuary"] },
+            { word: "sanctuary", sentence: "Deep inside the quiet forest, the birds found a peaceful ________ away from hunters.", distractors: ["moat", "glare"] }
+        ];
+
+        let currentIndex = 0, score = 0, hiScore = 0, gameActive = true, canAnswer = true, gameSpeed = 5; 
+        const canvas = document.getElementById("gameCanvas"), ctx = canvas.getContext("2d");
+        const dino = { x: 60, y: 110, width: 35, height: 40, vy: 0, gravity: 0.6, isJumping: false, animFrame: 0 };
+        let obstacles = [], backgroundTrees = [], backgroundBirds = [], groundY = 150, spawnTimer = 0;
+
+        function initEnvironment() {
+            backgroundTrees = [
+                { x: 150, y: groundY - 45, width: 25, height: 45 },
+                { x: 450, y: groundY - 45, width: 20, height: 45 },
+                { x: 700, y: groundY - 45, width: 25, height: 45 }
+            ];
+            backgroundBirds = [
+                { x: 300, y: 30, width: 20, wingState: 0, speed: 1.5 },
+                { x: 650, y: 50, width: 20, wingState: 1, speed: 1.2 }
+            ];
+            obstacles = [];
+        }
+
+        function frameUpdateLoop() {
+            ctx.fillStyle = "#70a1ff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            if(gameActive) {
+                gameSpeed += 0.0006;
+                score += 0.2;
+                updateScoreDisplay();
+            }
+
+            // Background Elements
+            backgroundTrees.forEach(tree => {
+                if(gameActive) tree.x -= (gameSpeed * 0.4);
+                if(tree.x < -40) tree.x = canvas.width + 40;
+                ctx.fillStyle = "#747d8c"; ctx.fillRect(tree.x + (tree.width/2) - 4, tree.y + 20, 8, 25);
+                ctx.fillStyle = "#2ea44f"; ctx.beginPath(); ctx.arc(tree.x + (tree.width/2), tree.y + 12, 16, 0, Math.PI * 2); ctx.fill();
+            });
+
+            backgroundBirds.forEach(bird => {
+                if(gameActive) { bird.x -= (gameSpeed * 0.6 + bird.speed); bird.wingState += 0.1; }
+                if(bird.x < -30) { bird.x = canvas.width + Math.random() * 100; bird.y = Math.random() * 50 + 20; }
+                ctx.strokeStyle = "#57606f"; ctx.lineWidth = 3; ctx.beginPath();
+                let isWingUp = Math.floor(bird.wingState) % 2 === 0;
+                if (isWingUp) { ctx.moveTo(bird.x, bird.y); ctx.lineTo(bird.x + 10, bird.y - 8); ctx.lineTo(bird.x + 20, bird.y); } 
+                else { ctx.moveTo(bird.x, bird.y); ctx.lineTo(bird.x + 10, bird.y + 8); ctx.lineTo(bird.x + 20, bird.y); }
+                ctx.stroke();
+            });
+
+            // Ground
+            ctx.fillStyle = "#eccc68"; ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
+            ctx.fillStyle = "#ffa502"; ctx.fillRect(0, groundY, canvas.width, 5);
+
+            // Dino Physics
+            dino.vy += dino.gravity; dino.y += dino.vy;
+            if (dino.y >= groundY - dino.height) { dino.y = groundY - dino.height; dino.vy = 0; dino.isJumping = false; }
+            if(!dino.isJumping && gameActive) dino.animFrame += 0.2;
+
+            // Draw Dino
+            ctx.save(); ctx.translate(dino.x, dino.y);
+            ctx.fillStyle = "#2ecc71"; ctx.fillRect(0, 16, 12, 14); ctx.fillRect(4, 10, 24, 22); ctx.fillRect(16, 2, 14, 12); ctx.fillRect(16, 0, 18, 8);
+            ctx.fillStyle = "#ffffff"; ctx.fillRect(26, 2, 4, 4); ctx.fillStyle = "#000000"; ctx.fillRect(28, 2, 2, 2);
+            ctx.fillStyle = "#e67e22"; ctx.fillRect(2, 12, 4, 4); ctx.fillRect(6, 6, 4, 4); ctx.fillRect(12, 2, 4, 4);
+            ctx.fillStyle = "#2ecc71"; ctx.fillRect(28, 16, 6, 3);
+            ctx.fillStyle = "#27ae60";
+            if (dino.isJumping) { ctx.fillRect(6, 32, 6, 8); ctx.fillRect(18, 32, 6, 8); } 
+            else { let currentStep = Math.floor(dino.animFrame) % 2; ctx.fillRect(6, 32, 6, currentStep === 0 ? 9 : 5); ctx.fillRect(18, 32, 6, currentStep === 1 ? 9 : 5); }
+            ctx.restore();
+
+            // Obstacles
+            spawnTimer++;
+            if (spawnTimer > (1100 / gameSpeed) && gameActive) {
+                let hHeight = Math.random() > 0.4 ? 32 : 45;
+                obstacles.push({ x: canvas.width + 30, y: groundY - hHeight, w: 18, h: hHeight });
+                spawnTimer = 0;
+            }
+
+            for(let i = obstacles.length - 1; i >= 0; i--) {
+                let obs = obstacles[i]; if(gameActive) obs.x -= gameSpeed;
+                ctx.fillStyle = "#e74c3c"; ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+                ctx.strokeStyle = "#c0392b"; ctx.lineWidth = 2; ctx.strokeRect(obs.x, obs.y, obs.w, obs.h);
+
+                if (dino.x < obs.x + obs.w && dino.x + dino.width > obs.x && dino.y < obs.y + obs.h && dino.y + dino.height > obs.y) {
+                    handleCrashGameOver();
+                }
+                if (obs.x < -40) obstacles.splice(i, 1);
+            }
+            requestAnimationFrame(frameUpdateLoop);
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById("currentScore").innerText = Math.floor(score).toString().padStart(5, '0');
+            document.getElementById("hiScore").innerText = Math.floor(hiScore).toString().padStart(5, '0');
+        }
+
+        function performDinoJump() {
+            if (!dino.isJumping && gameActive) { dino.vy = -11; dino.isJumping = true; }
+        }
+
+        // Mobile touch and keyboard event binds
+        window.addEventListener("keydown", (e) => { if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); performDinoJump(); } });
+        canvas.addEventListener("touchstart", (e) => { e.preventDefault(); performDinoJump(); }, { passive: false });
+        canvas.addEventListener("click", () => { performDinoJump(); });
+
+        function loadQuestion() {
+            if (currentIndex >= vocabData.length) { handleVictoryClear(); return; }
+            canAnswer = true;
+            const currentItem = vocabData[currentIndex];
+            document.getElementById("currentNum").innerText = currentIndex + 1;
+            document.getElementById("sentenceText").innerText = currentItem.sentence;
+
+            const optionsBox = document.getElementById("optionsBox");
+            optionsBox.innerHTML = "";
+            const choices = [currentItem.word, ...currentItem.distractors].sort(() => Math.random() - 0.5);
+
+            choices.forEach(choice => {
+                const btn = document.createElement("button");
+                btn.className = "btn-option";
+                btn.innerText = choice;
+                btn.onclick = () => checkAnswer(choice, btn);
+                optionsBox.appendChild(btn);
+            });
+        }
+
+        function checkAnswer(selectedWord, selectedButton) {
+            if (!canAnswer || !gameActive) return;
+            canAnswer = false;
+
+            if (selectedWord === vocabData[currentIndex].word) {
+                selectedButton.classList.add("correct");
+                score += 150; obstacles = [];
+                setTimeout(() => { currentIndex++; loadQuestion(); }, 1000);
+            } else {
+                selectedButton.classList.add("wrong");
+                gameSpeed = Math.max(5, gameSpeed - 1.2);
+                setTimeout(() => { canAnswer = true; selectedButton.classList.remove("wrong"); }, 1200);
+            }
+        }
+
+        function handleCrashGameOver() {
+            gameActive = false; if (score > hiScore) hiScore = score; updateScoreDisplay();
+            document.getElementById("screenDesc").innerText = `Dino hit an obstacle! Total Score: ${Math.floor(score)}`;
+            document.getElementById("endScreen").style.display = "flex";
+        }
+
+        function handleVictoryClear() {
+            gameActive = false; if (score > hiScore) hiScore = score; updateScoreDisplay();
+            document.getElementById("endScreen").style.display = "flex";
+            document.getElementById("endScreen").querySelector("h1").innerText = "QUEST SURVIVED!";
+            document.getElementById("endScreen").querySelector("h1").style.color = "#2ecc71";
+            document.getElementById("screenDesc").innerText = `Amazing! You mastered all 12 vocabulary terms! High Score: ${Math.floor(score)}`;
+        }
+
+        function resetGame() {
+            currentIndex = 0; score = 0; gameSpeed = 5; spawnTimer = 0;
+            document.getElementById("endScreen").style.display = "none";
+            gameActive = true; initEnvironment(); loadQuestion();
+        }
+
+        initEnvironment(); loadQuestion(); frameUpdateLoop();
+    </script>
+</body>
+</html>
